@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# Graph (`@webwriter/graph@2.1.2`)
-[License: MIT](LICENSE) · Version 2.1.2 · `npm install @webwriter/graph`
+# Graph (`@webwriter/graph@2.2.0`)
+[License: MIT](LICENSE) · Version 2.2.0 · `npm install @webwriter/graph`
 
 Visualize graphs, simulate common graph algorithms (Kruskal, Dijkstra, BFS, DFS, etc.), and record your own graph animations.
 <!-- webwriter:metadata:end -->
