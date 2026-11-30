@@ -28,7 +28,7 @@ import { OptionsComponent } from '../components/options';
 import styles from '../components/ww-graph.styles';
 
 import algorithms from '../model/algorithms/index';
-import { defaultAccess, withPermission } from '../model/permissions';
+import { completeAccess, defaultAccess, withPermission } from '../model/permissions';
 import '@shoelace-style/shoelace/dist/themes/light.css';
 
 import SlButton from '@shoelace-style/shoelace/dist/components/button/button.component.js';
@@ -41,14 +41,11 @@ import SlSelect from '@shoelace-style/shoelace/dist/components/select/select.com
 import SlIcon from '@shoelace-style/shoelace/dist/components/icon/icon.component.js';
 import SlDialog from '@shoelace-style/shoelace/dist/components/dialog/dialog.component.js';
 /**
- * Visualize graphs, run graph algorithms step by step (BFS, DFS, Dijkstra, spanning tree, cycle detection, coloring) and record graph animations.
- * The graph, the recorded animation and the permissions are stored in the widget's data blocks. Permissions limit what readers may edit, run and replay.
+ * An undirected, weighted graph for graph theory. Readers edit it, run an algorithm on it step by step (BFS, DFS, Dijkstra, minimum spanning tree, cycle detection, coloring), or play an animation the author recorded. Its content is the data block: the graph, the animation, and the permissions that decide which of these readers get. The nodes are laid out automatically. The attributes `algorithm`, `startnode` and `targetnode` preselect the Algorithm tab.
  *
- * Conversions: a `table` (edge list or square adjacency matrix) becomes a graph, and the graph becomes an adjacency matrix `table`.
- * Files: DOT (`.gv`, `.dot`) and an edge list as CSV (`.csv`), both ways. The graph is undirected, so a `digraph` is read without directions.
- * Formats carry names, links and weights, not the layout or the animation; an import replaces the graph and clears the animation.
- * Signals: `nodeCount` (number) and `edges` (table with columns source, target, weight).
+ * A `table` (edge list or square adjacency matrix), DOT (`.gv`, `.dot`) and CSV (edge list or adjacency matrix) convert to a graph, without directions; the graph converts to an adjacency-matrix `table`, DOT or a CSV edge list. These formats carry names, links and weights only.
  *
+ * @data {schemas/graph.schema.json} - The graph, the recorded animation and the permissions.
  * @part graph - The area that holds the graph.
  * @part node - A node of the graph.
  */
@@ -77,6 +74,13 @@ export class WwGraph extends LitElementWw {
         };
     }
 
+    static signals = {
+        /** The number of nodes; it follows every change of the graph, readers' edits included. */
+        nodeCount: { shape: 'number', label: 'Node count' },
+        /** The edges as a table with the columns `source` and `target` (node names) and `weight`, one row per link in the order of `graph.links`. */
+        edges: { shape: 'table', label: 'Edges' },
+    };
+
     static actions = {
         configurePermissions: { label: (widget: { msg: MsgFn }) => widget.msg('Configure graph permissions') },
     };
@@ -94,6 +98,7 @@ export class WwGraph extends LitElementWw {
     // Marks author-only UI with data-ww-can="edit".
     #permissions = new Permissions(this);
     #graphValue = signal<iGraph>({ nodes: [], links: [] });
+    /** @internal The readable signals that `static signals` declares. */
     readonly signals = { nodeCount: computed(() => this.#graphValue.get().nodes.length), edges: computed(() => edgeTable(this.#graphValue.get())) };
     /** The authored JSON data block: graph, animation and permissions. */
     #data = jsonData(this, {
@@ -111,27 +116,36 @@ export class WwGraph extends LitElementWw {
         changed: (value) => {
             this.graph = value.graph;
             this.animation = value.animation;
-            this.access = value.permissions;
+            this.access = completeAccess(value.permissions);
         },
     });
 
-    /** Controls which features are available to the user (editing, algorithm execution, animation playback). */
+    /** The data block's `permissions`, with the groups and keys it leaves out filled in as allowed. */
     @provide({ context: permissionsContext })
     @property({ attribute: false })
     accessor access: PermissionsType = defaultAccess();
+    // The three attributes are public, so their properties are not private: the manifest leaves out attributes of private properties.
+    // The JSDoc @type gives the manifest the valid ids (those in model/algorithms); the field stays a string because the algorithm bar sends plain strings.
+    /**
+     * The algorithm that the Algorithm tab preselects and Execute runs: `bfs`, `dfs`, `dijkstra`, `spanTree` (minimum spanning tree), `cycle` or `coloring`.
+     * When it is missing or not in `permissions.algorithm.executable`, the widget sets the first executable one in this order.
+     * @type {"bfs" | "dfs" | "dijkstra" | "spanTree" | "cycle" | "coloring" | null}
+     */
     @property({ type: String, attribute: true, reflect: true })
-    private accessor algorithm: string | null = null;
+    accessor algorithm: string | null = null;
+    /** Id (from `graph.nodes`) of the node where `bfs`, `dfs` and `dijkstra` start. When it is missing or not in the graph, the widget sets the first node. Readers can pick another in the Algorithm tab. */
     @property({ type: Number, attribute: true, reflect: true })
-    private accessor startNode: number | null = null;
+    accessor startNode: number | null = null;
+    /** Id of the node at which `bfs` and `dfs` stop; the other algorithms ignore it. When it is missing or not in the graph, the widget sets the second node. */
     @property({ type: Number, attribute: true, reflect: true })
-    private accessor targetNode: number | null = null;
-    /** Array of animation steps. Each step can color nodes/links, set node subtexts, or reset previous steps. */
+    accessor targetNode: number | null = null;
+    /** The data block's `animation` steps. Running an algorithm replaces them. */
     @state()
     accessor animation: AnimationStep[] = [];
     public get graph(): iGraph {
         return this._graph;
     }
-    /** The graph data, containing labeled nodes and weighted links. */
+    /** The data block's `graph`. Nodes and links keep only the keys that the schema describes. */
     public set graph(value: iGraph) {
         this._graph = normalizeGraph(value);
         this.#graphValue.set(this._graph);
@@ -166,7 +180,6 @@ export class WwGraph extends LitElementWw {
 
     constructor() {
         super();
-		this.algorithm = this.getDefaultAlgorithm();
 
         const on = (type: string, handle: (detail: any) => void) => this.addEventListener(type, ((e: CustomEvent) => handle(e.detail)) as EventListener);
         on('graph-pick', (detail) => this.pick(detail));
@@ -189,6 +202,7 @@ export class WwGraph extends LitElementWw {
     #abort: AbortController | null = null;
     override connectedCallback() {
         super.connectedCallback();
+        this.readLegacyAttributes();
         this.#abort = new AbortController();
         const { signal } = this.#abort;
         document.addEventListener('pointerdown', this._handleDocumentOutside, { capture: true, signal });
@@ -201,14 +215,26 @@ export class WwGraph extends LitElementWw {
         this.#abort = null;
     }
 
-    protected firstUpdated(_changedProperties: PropertyValues): void {
-        this.mode = this.access.edit.enabled ? 'edit' : this.access.algorithm.enabled ? 'algorithm' : this.access.animation.enabled ? 'animation' : null;
-
-        this.startNode ??= firstNodeId(this.graph);
-        this.targetNode ??= secondNodeId(this.graph);
+    /** Version 1 kept the graph, the animation and the permissions in JSON attributes. They are read while there is no data block, and the first write puts them into one; the attributes stay as authored. */
+    private readLegacyAttributes() {
+        if (this.widgetRuntime.dataBlock) return;
+        const read = (name: string) => {
+            try { return JSON.parse(this.getAttribute(name) ?? 'null'); } catch { return null; }
+        };
+        const [graph, animation, permissions] = [read('graph'), read('animation'), read('permissions')];
+        if (Array.isArray(graph?.nodes) && Array.isArray(graph?.links)) this.graph = graph;
+        if (Array.isArray(animation)) this.animation = animation;
+        if (permissions && typeof permissions === 'object') this.access = completeAccess(permissions);
     }
 
     protected willUpdate(changed: PropertyValues): void {
+        // The data block can arrive or change after the first render (a late or managed block, a remote edit), so what depends on it follows here.
+        if (changed.has('access')) this.followAccess();
+        if (changed.has('_graph') && this.graph.nodes.length > 0) {
+            const has = (id: number | null) => this.graph.nodes.some((node) => node.id === id);
+            if (!has(this.startNode)) this.startNode = firstNodeId(this.graph);
+            if (!has(this.targetNode)) this.targetNode = secondNodeId(this.graph);
+        }
         // A step that is being edited shows its own state, without transition.
         if (changed.has('animation') && this.selectedAnimationStep !== null && this.animation[this.selectedAnimationStep]) {
             this.visual = previewStep(this.visual, this.animation[this.selectedAnimationStep]);
@@ -264,6 +290,7 @@ export class WwGraph extends LitElementWw {
         [this.startNode, this.targetNode] = [firstNodeId(this.graph), secondNodeId(this.graph)];
     }
 
+    /** Opens the dialog in which authors set the permissions (the editor action "Configure graph permissions"). */
     configurePermissions() {
         this.permissionsDialogOpen = true;
     }
@@ -309,7 +336,7 @@ export class WwGraph extends LitElementWw {
         this.selectedLink = null;
     }
 
-    /** Runs the currently selected algorithm on the graph and starts playing the resulting animation. */
+    /** Runs the selected algorithm (`algorithm`, `startnode`, `targetnode`) on the graph and plays its steps, which replace `animation`. A paused animation resumes instead. */
     async executeAlgorithm() {
         if (this.animationStatus !== 'STOP') {
             this.startAnimation();
@@ -326,7 +353,7 @@ export class WwGraph extends LitElementWw {
         this.startAnimation();
     }
 
-    /** Starts or resumes the animation playback from the current position. */
+    /** Plays `animation` from the first step after clearing all colors, or resumes it when paused. A step lasts 2 seconds at playback rate 1. */
     public async startAnimation() {
         this.selectedAnimationStep = null;
 
@@ -376,8 +403,21 @@ export class WwGraph extends LitElementWw {
         this.visual = resetVisual(this.visual);
     }
 
+    // An `executable` that is not a list allows every algorithm, as in the algorithm bar.
     private getDefaultAlgorithm(): string | null {
-        return algorithms.find((a) => this.access.algorithm?.executable?.includes(a.id))?.id ?? null;
+        const executable = this.access.algorithm?.executable;
+        return algorithms.find((a) => !Array.isArray(executable) || executable.includes(a.id))?.id ?? null;
+    }
+
+    /** Keeps the open tab and the selected algorithm among those that the permissions allow; the first allowed tab opens. */
+    private followAccess() {
+        const mode = this.mode && this.access[this.mode].enabled ? this.mode : (['edit', 'algorithm', 'animation'] as const).find((m) => this.access[m].enabled) ?? null;
+        if (mode !== this.mode) {
+            if (this.hasUpdated) this._handleModeChange(new CustomEvent('mode-change', { detail: { mode } }));
+            else this.mode = mode;
+        }
+        const executable = this.access.algorithm.executable;
+        if (Array.isArray(executable) ? !executable.includes(this.algorithm ?? '') : this.algorithm === null) this.algorithm = this.getDefaultAlgorithm();
     }
 
     private readonly _handleDocumentOutside = (e: Event) => {
