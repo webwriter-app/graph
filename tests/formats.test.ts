@@ -152,6 +152,13 @@ describe("<ww-graph> formats", function () {
       assert.strictEqual(el.signals.nodeCount, nodeCount, "stable instance");
     });
 
+    it("declares each published signal with its shape", async function () {
+      const shapes = Object.fromEntries(Object.entries(widget.signals).map(([name, declaration]: [string, any]) => [name, declaration.shape]));
+      assert.deepEqual(shapes, { nodeCount: "number", edges: "table" });
+      const el = await mount();
+      assert.hasAllKeys(el.signals, Object.keys(shapes), "an instance signal for each declaration");
+    });
+
     it("lets a receiver read the signal and stop when the lifetime aborts", async function () {
       const el = await mount();
       await until(() => el.graph.nodes.length === 3, "graph");
