@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/graph",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Visualize graphs, simulate common graph algorithms (Kruskal, Dijkstra, BFS, DFS, etc.), and record your own graph animations.",
   "keywords": [
     "webwriter-widget",
