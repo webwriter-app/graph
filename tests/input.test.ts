@@ -96,6 +96,21 @@ describe("<ww-graph> input, layout and theme", function () {
     await until(() => view(narrow).getBoundingClientRect().height >= 590, "wide scene height");
   });
 
+  it("keeps all translated toolbar buttons inside a narrow graph", async function () {
+    const el = await mount('lang="de" contenteditable=""');
+    el.style.width = "300px";
+    await until(() => /Knoten/i.test(topBar(el).shadowRoot.textContent), "German actions");
+    await laidOut(el);
+    const bar = topBar(el);
+    const { left, right } = el.getBoundingClientRect();
+    for (const button of bar.shadowRoot.querySelectorAll("sl-button")) {
+      const bounds = button.getBoundingClientRect();
+      assert.isAtLeast(bounds.left, left, button.textContent);
+      assert.isAtMost(bounds.right, right, button.textContent);
+    }
+    assert.isAtMost(el.scrollWidth, el.clientWidth + 1);
+  });
+
   it("follows the theme properties of the page and keeps the default look without them", async function () {
     const el = await mount();
     await laidOut(el);

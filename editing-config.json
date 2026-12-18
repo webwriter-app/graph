@@ -298,16 +298,7 @@
       "sw": "Grafu ya WebWriter",
       "ha": "Giraf na WebWriter",
       "af": "WebWriter-graaf"
-    },
-    "importFormats": [
-      ".gv",
-      ".dot",
-      ".csv"
-    ],
-    "exportFormats": [
-      ".gv",
-      ".csv"
-    ]
+    }
   },
   "./snippets/people": {
     "label": {

@@ -36,11 +36,16 @@ describe("<ww-graph> scene", function () {
         const el = await open();
         const before = blockOf(el).textContent;
         const log: string[] = [];
-        for (const type of ["ww-transactionstart", "ww-move", "ww-transactionend"]) el.addEventListener(type, () => log.push(type));
+        el.addEventListener("ww-transaction", (event: Event) => {
+          log.push("start");
+          const { signal } = (event as CustomEvent<{ signal: AbortSignal }>).detail;
+          signal.addEventListener("abort", () => log.push("end"), { once: true });
+        });
+        el.addEventListener("ww-move", () => log.push("ww-move"));
         const x = Number(node(el, 1).getAttribute("x"));
         await drag(node(el, 1), 60, 0);
         await until(() => Math.abs(Number(node(el, 1).getAttribute("x")) - (x + 60)) < 2, "node moved by 60 from " + x + " now " + node(el, 1).getAttribute("x"));
-        assert.equal(log.join(), "ww-transactionstart,ww-move,ww-transactionend", "events " + log);
+        assert.equal(log.join(), "start,ww-move,end", "events " + log);
         const at = centre(node(el, 1));
         const line = edge(el, "0-1");
         assert.isTrue(line && line.getAttribute("from") === "0", "the path stays attached to the keys");
