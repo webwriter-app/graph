@@ -8,8 +8,28 @@ export default css`
 		gap: var(--sl-spacing-x-small);
 	}
 
+	sl-button-group,
+	sl-tooltip,
+	sl-button,
+	.right {
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
+
+	sl-button-group::part(base) {
+		flex-wrap: wrap;
+		row-gap: var(--sl-spacing-x-small);
+	}
+
 	sl-button {
+		&::part(base) {
+			min-block-size: 24px;
+			white-space: normal;
+		}
+
 		&::part(label) {
+			overflow-wrap: anywhere;
+			line-height: 1.35;
 			display: flex;
 			align-items: center;
 		}
@@ -31,6 +51,7 @@ export default css`
 
 	.right {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--sl-spacing-x-small);
 		flex-grow: 1;
 	}

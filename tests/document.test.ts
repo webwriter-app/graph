@@ -191,8 +191,9 @@ describe("<ww-graph> document", function () {
 
     it("lets the action label follow the language", async function () {
       const el = await mount('lang="de"');
-      await until(() => el.actions.configurePermissions.label === "Graphberechtigungen konfigurieren", "German action label");
-      assert.equal(el.constructor.actions.configurePermissions.label({ msg: (s: string) => s }), "Configure graph permissions", "static source label");
+      await until(() => el.options.configurePermissions.label === "Graphberechtigungen konfigurieren", "German action label");
+      el.setAttribute("lang", "en");
+      await until(() => el.options.configurePermissions.label === "Configure graph permissions", "English action label");
     });
 
     it("does not write lang onto the widget and applies an inherited language", async function () {

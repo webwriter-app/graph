@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# Graph (`@webwriter/graph@2.2.0`)
-[License: MIT](LICENSE) · Version 2.2.0 · `npm install @webwriter/graph`
+# Graph (`@webwriter/graph@2.3.0`)
+[License: MIT](LICENSE) · Version 2.3.0 · `npm install @webwriter/graph`
 
 Visualize graphs, simulate common graph algorithms (Kruskal, Dijkstra, BFS, DFS, etc.), and record your own graph animations.
 <!-- webwriter:metadata:end -->
@@ -557,7 +557,9 @@ A `table` (edge list or square adjacency matrix), DOT (`.gv`, `.dot`) and CSV (e
 - `executeAlgorithm()`: Runs the selected algorithm (`algorithm`, `startnode`, `targetnode`) on the graph and plays its steps, which replace `animation`. A paused animation resumes instead.
 - `startAnimation()`: Plays `animation` from the first step after clearing all colors, or resumes it when paused. A step lasts 2 seconds at playback rate 1.
 
-**Editing config:** `label: Ww Graph` · `importFormats: .gv, .dot, .csv` · `exportFormats: .gv, .csv`
+**Other methods:** `importDot([file])`, `importCsv([file])`, `exportDot()`, `exportCsv()`
+
+**Editing config:** `label: Graph`
 
 ## Examples
 Markup from the package's snippets: the most complete example of each widget variant, and one from each snippet. `…` marks a data URL shortened to its media type. Copy the structure and attribute encoding, then replace the content.
@@ -596,4 +598,4 @@ Examples and templates that WebWriter inserts as they are: People (`@webwriter/g
 <!-- webwriter:reference:end -->
 
 ---
-*Generated with @webwriter/build@1.16.0*
+*Generated with @webwriter/build@2.0.0*

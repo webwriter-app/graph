@@ -6,21 +6,22 @@ export function rowsOf(fragment: DocumentFragment): Rows {
 }
 
 /** A table whose first row and first column are headers. */
-export function tableOf(rows: Rows): HTMLTableElement {
+export function tableOf(doc: Document, rows: Rows): HTMLTableElement {
     const [header, ...body] = rows;
-    const table = document.createElement('table');
+    const table = doc.createElement('table');
     const line = (texts: string[], rowHeader: boolean) => {
-        const row = document.createElement('tr');
+        const row = doc.createElement('tr');
         texts.forEach((text, i) => {
-            const cell = document.createElement(!rowHeader || i === 0 ? 'th' : 'td');
+            const cell = doc.createElement(!rowHeader || i === 0 ? 'th' : 'td');
+            if (cell.localName === 'th') cell.scope = rowHeader ? 'row' : 'col';
             cell.textContent = text;
             row.append(cell);
         });
         return row;
     };
-    const head = document.createElement('thead');
+    const head = doc.createElement('thead');
     head.append(line(header, false));
-    const tbody = document.createElement('tbody');
+    const tbody = doc.createElement('tbody');
     tbody.append(...body.map((row) => line(row, true)));
     table.append(head, tbody);
     return table;

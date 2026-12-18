@@ -23,24 +23,49 @@
           "members": [
             {
               "kind": "field",
-              "name": "actions",
+              "name": "options",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "conversions",
               "type": {
                 "text": "object"
               },
               "static": true,
-              "default": "{ configurePermissions: { label: (widget: { msg: MsgFn }) => widget.msg('Configure graph permissions') }, }"
+              "default": "{ table: { from: graphFormats.loadTable, to: graphFormats.toTable } }"
             },
             {
-              "kind": "field",
-              "name": "convertFrom",
-              "static": true,
-              "default": "convertFrom"
+              "kind": "method",
+              "name": "importDot",
+              "parameters": [
+                {
+                  "name": "[file]",
+                  "type": {
+                    "text": "File[]"
+                  }
+                }
+              ]
             },
             {
-              "kind": "field",
-              "name": "convertTo",
-              "static": true,
-              "default": "convertTo"
+              "kind": "method",
+              "name": "importCsv",
+              "parameters": [
+                {
+                  "name": "[file]",
+                  "type": {
+                    "text": "File[]"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "exportDot"
+            },
+            {
+              "kind": "method",
+              "name": "exportCsv"
             },
             {
               "kind": "field",

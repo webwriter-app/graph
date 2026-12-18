@@ -14,8 +14,10 @@ const names = (graph: any) => graph.nodes.map((n: any) => n.name);
 const pairs = (graph: any) => graph.links.map((l: any) => `${graph.nodes.find((n: any) => n.id === l.source).name}-${graph.nodes.find((n: any) => n.id === l.target).name}:${l.weight}`);
 
 const widget = customElements.get("ww-graph") as any;
-const from = (el: any, key: string) => widget.convertFrom[key].bind(el);
-const to = (el: any, key: string) => widget.convertTo[key].bind(el);
+const from = (el: any, key: string) => key === "table" ? widget.conversions.table.from.bind(el)
+  : (file: File) => key === ".csv" ? el.importCsv([file]) : el.importDot([file]);
+const to = (el: any, key: string) => key === "table" ? widget.conversions.table.to.bind(el)
+  : () => key === ".csv" ? el.exportCsv() : el.exportDot();
 
 describe("<ww-graph> formats", function () {
   this.timeout(30000);
@@ -126,6 +128,8 @@ describe("<ww-graph> formats", function () {
       assert.deepEqual(pairs(el.graph), ["P-Q:5"]);
       const table = to(el, "table")() as HTMLTableElement;
       assert.equal(table.tagName, "TABLE");
+      assert.lengthOf(table.querySelectorAll('thead th[scope="col"]'), 3);
+      assert.lengthOf(table.querySelectorAll('tbody th[scope="row"]'), 2);
       assert.deepEqual(Array.from(table.querySelectorAll("tr"), (r) => Array.from(r.children, (c) => c.textContent)), [["", "P", "Q"], ["P", "", "5"], ["Q", "5", ""]]);
       const bad = document.createDocumentFragment();
       bad.append(document.createElement("table"));
@@ -135,8 +139,8 @@ describe("<ww-graph> formats", function () {
 
     it("declares its formats", function () {
       const klass = customElements.get("ww-graph") as any;
-      assert.hasAllKeys(klass.convertFrom, ["table", ".gv", ".dot", ".csv"]);
-      assert.hasAllKeys(klass.convertTo, ["table", ".gv", ".csv"]);
+      assert.hasAllKeys(klass.conversions, ["table"]);
+      assert.hasAllKeys(klass.conversions.table, ["from", "to"]);
     });
   });
 
@@ -144,19 +148,21 @@ describe("<ww-graph> formats", function () {
     it("publishes the node count and the edge table and follows the graph", async function () {
       const el = await mount();
       await until(() => el.graph.nodes.length === 3, "graph");
-      const { nodeCount, edges } = el.signals;
+      const nodeCount = el.signals.nodeCount.signal;
+      const edges = el.signals.edges.signal;
       assert.equal(nodeCount.get(), 3);
       assert.deepEqual(edges.get(), { columns: ["source", "target", "weight"], rows: [["A", "B", 2], ["B", "C", 3]] });
       el.dispatchEvent(new CustomEvent("add-node"));
-      await until(() => el.signals.nodeCount.get() === 4, "count follows");
-      assert.strictEqual(el.signals.nodeCount, nodeCount, "stable instance");
+      await until(() => el.signals.nodeCount.signal.get() === 4, "count follows");
+      assert.strictEqual(el.signals.nodeCount.signal, nodeCount, "stable instance");
     });
 
     it("declares each published signal with its shape", async function () {
-      const shapes = Object.fromEntries(Object.entries(widget.signals).map(([name, declaration]: [string, any]) => [name, declaration.shape]));
-      assert.deepEqual(shapes, { nodeCount: "number", edges: "table" });
       const el = await mount();
-      assert.hasAllKeys(el.signals, Object.keys(shapes), "an instance signal for each declaration");
+      const shapes = Object.fromEntries(Object.entries(el.signals).map(([name, declaration]: [string, any]) => [name, declaration.shape]));
+      assert.deepEqual(shapes, { nodeCount: "number", edges: "table" });
+      assert.isFunction(el.signals.nodeCount.signal.get);
+      assert.isFunction(el.signals.edges.signal.get);
     });
 
     it("lets a receiver read the signal and stop when the lifetime aborts", async function () {
@@ -168,7 +174,7 @@ describe("<ww-graph> formats", function () {
         received.set(source);
         signalLifetime.addEventListener("abort", () => received.set(null), { once: true });
       };
-      connect(el.signals.nodeCount, lifetime.signal);
+      connect(el.signals.nodeCount.signal, lifetime.signal);
       const shown = computed(() => received.get()?.get() ?? "disconnected");
       assert.equal(shown.get(), 3);
       el.dispatchEvent(new CustomEvent("add-node"));

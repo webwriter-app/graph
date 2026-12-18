@@ -1,9 +1,9 @@
+import { checkFileSize } from '@webwriter/widget/messages/shared';
 import { LitElementWw, computed, signal } from '@webwriter/lit';
 import { html, PropertyValues } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import { property } from 'lit/decorators/property.js';
 import { provide } from '@lit/context';
-import type { MsgFn } from "@lit/localize";
 import { jsonData } from "@webwriter/lit/data";
 import { localizer } from "@webwriter/lit/localize";
 import { Permissions } from "@webwriter/lit/permissions";
@@ -21,7 +21,7 @@ import { emptyVisual, firstNodeId, partsOutsideStep, playStep, previewStep, rese
 import { PALETTE } from '../model/palette';
 import { edgeTable } from '../model/formats';
 import { containsDeep } from '../components/composed-tree';
-import { convertFrom, convertTo } from '../components/graph-formats';
+import { graphFormats } from '../components/graph-formats';
 import { AnimationBar } from '../components/toolbars/animation-bar';
 import { AnimationEditBar } from '../components/toolbars/animation-edit-bar';
 import { OptionsComponent } from '../components/options';
@@ -29,7 +29,7 @@ import styles from '../components/ww-graph.styles';
 
 import algorithms from '../model/algorithms/index';
 import { completeAccess, defaultAccess, withPermission } from '../model/permissions';
-import '@shoelace-style/shoelace/dist/themes/light.css';
+import '@webwriter/lit/shoelace.css';
 
 import SlButton from '@shoelace-style/shoelace/dist/components/button/button.component.js';
 import SlTooltip from '@shoelace-style/shoelace/dist/components/tooltip/tooltip.component.js';
@@ -74,19 +74,27 @@ export class WwGraph extends LitElementWw {
         };
     }
 
-    static signals = {
-        /** The number of nodes; it follows every change of the graph, readers' edits included. */
-        nodeCount: { shape: 'number', label: 'Node count' },
-        /** The edges as a table with the columns `source` and `target` (node names) and `weight`, one row per link in the order of `graph.links`. */
-        edges: { shape: 'table', label: 'Edges' },
-    };
+    get options() {
+        return {
+            importDot: { type: "file" as const, accept: ".gv,.dot", label: { _: "Import DOT", de: "DOT importieren" } },
+            importCsv: { type: "file" as const, accept: ".csv", label: { _: "Import CSV", de: "CSV importieren" } },
+            exportDot: { type: "button" as const, label: { _: "Export DOT", de: "DOT exportieren" } },
+            exportCsv: { type: "button" as const, label: { _: "Export CSV", de: "CSV exportieren" } },
+            configurePermissions: { type: "button" as const, label: this.msg('Configure graph permissions') },
+        };
+    }
 
-    static actions = {
-        configurePermissions: { label: (widget: { msg: MsgFn }) => widget.msg('Configure graph permissions') },
-    };
-
-    static convertFrom = convertFrom;
-    static convertTo = convertTo;
+    static conversions = { table: { from: graphFormats.loadTable, to: graphFormats.toTable } };
+    async importDot([file]: File[]) {
+        await checkFileSize(this, file);
+        return graphFormats.importDot.call(this, file)
+    }
+    async importCsv([file]: File[]) {
+        await checkFileSize(this, file);
+        return graphFormats.importCsv.call(this, file)
+    }
+    exportDot() { return graphFormats.exportDot.call(this) }
+    exportCsv() { return graphFormats.exportCsv.call(this) }
 
     localize = localizer(this, {
         sourceLocale,
@@ -98,8 +106,12 @@ export class WwGraph extends LitElementWw {
     // Marks author-only UI with data-ww-can="edit".
     #permissions = new Permissions(this);
     #graphValue = signal<iGraph>({ nodes: [], links: [] });
-    /** @internal The readable signals that `static signals` declares. */
-    readonly signals = { nodeCount: computed(() => this.#graphValue.get().nodes.length), edges: computed(() => edgeTable(this.#graphValue.get())) };
+    readonly signals = {
+        /** The number of nodes; it follows every change of the graph, readers' edits included. */
+        nodeCount: { signal: computed(() => this.#graphValue.get().nodes.length), shape: 'number', label: 'Node count' },
+        /** The edges as a table with the columns `source` and `target` (node names) and `weight`, one row per link in the order of `graph.links`. */
+        edges: { signal: computed(() => edgeTable(this.#graphValue.get())), shape: 'table', label: 'Edges' },
+    };
     /** The authored JSON data block: graph, animation and permissions. */
     #data = jsonData(this, {
         defaults: {

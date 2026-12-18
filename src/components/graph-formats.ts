@@ -4,7 +4,7 @@ import type { iGraph } from '../model/types';
 import { rowsOf, tableOf } from './table-rows';
 
 /** What the conversions need from the graph widget. */
-export type FormatHost = { graph: iGraph; msg: MsgFn; replaceGraph(graph: iGraph): void };
+export type FormatHost = { ownerDocument: Document; graph: iGraph; msg: MsgFn; replaceGraph(graph: iGraph): void };
 
 const errorsOf = (host: FormatHost): FormatErrors => ({
     emptyFile: host.msg('The file is empty.'),
@@ -29,7 +29,7 @@ export const graphFormats = {
 
     /** The adjacency matrix as a table. */
     toTable(this: FormatHost): HTMLTableElement | null {
-        return this.graph.nodes.length ? tableOf(toAdjacencyMatrix(this.graph)) : null;
+        return this.graph.nodes.length ? tableOf(this.ownerDocument, toAdjacencyMatrix(this.graph)) : null;
     },
 
     /** Prepares a DOT file; the graph changes when the returned function runs. */
@@ -52,7 +52,3 @@ export const graphFormats = {
         return this.graph.nodes.length ? new File([formatCsv(toEdgeList(this.graph))], 'graph.csv', { type: 'text/csv' }) : null;
     },
 };
-
-export const convertFrom = { table: graphFormats.loadTable, '.gv': graphFormats.importDot, '.dot': graphFormats.importDot, '.csv': graphFormats.importCsv };
-
-export const convertTo = { table: graphFormats.toTable, '.gv': graphFormats.exportDot, '.csv': graphFormats.exportCsv };
